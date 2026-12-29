@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marvel Güç Simülatörü v2.1</title>
+  <!-- MG SVG Favicon (eliminates favicon.ico 404 in F12 console) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='12' fill='%23e5232b' stroke='%2307080d' stroke-width='4'/%3E%3Ctext x='32' y='42' font-family='Arial Black,sans-serif' font-size='26' font-weight='900' text-anchor='middle' fill='%23ffda1a' stroke='%2307080d' stroke-width='2'%3EMG%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <div class="mg-badge">MG</div>
+      <div>
+        <h1 class="comic-outline" data-i18n="appTitle">MARVEL GÜÇ SİMÜLATÖRÜ</h1>
+        <span class="ver-pill" data-i18n="versionBadge">v2.1 • 37 KARAKTER • 141 FORM</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="btnSound" class="btn btn-dark" type="button">SES: AÇIK</button>
+      <button id="btnLang" class="btn btn-gold" type="button">TR / EN</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Menü">
+    <button class="tab-btn active" data-tab="arena" data-i18n="tabArena">ARENA (1V1)</button>
+    <button class="tab-btn" data-tab="derbies" data-i18n="tabDerbies">12 DERBİ</button>
+    <button class="tab-btn" data-tab="tournament" data-i18n="tabTournament">8'Lİ TURNUVA</button>
+    <button class="tab-btn" data-tab="custom" data-i18n="tabCustom">KARAKTER OLUŞTUR</button>
+    <button class="tab-btn" data-tab="rules" data-i18n="tabRules">16 COUNTER</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: ARENA 1V1 -->
+    <section id="tab-arena" class="tab-panel active">
+      <div class="battle-stage-wrap">
+        <div class="canvas-holder">
+          <canvas id="battleCanvas" width="1120" height="600"></canvas>
+        </div>
+
+        <div class="action-band" role="status" aria-live="polite">
+          <div id="actionBandText">SAVAŞÇILARI SEÇ VE 'SAVAŞI BAŞLAT'A BAS!</div>
+          <div id="actionBandBadges"></div>
+        </div>
+
+        <div class="controls-bar">
+          <button id="btnFight" class="btn btn-red" type="button" data-i18n="btnFight">SAVAŞI BAŞLAT</button>
+          <button id="btnInstant" class="btn btn-gold" type="button" data-i18n="btnInstant">ANINDA BİTİR</button>
+          <button id="btnRandom" class="btn btn-blue" type="button" data-i18n="btnRandom">RASTGELE VS</button>
+          <button id="btnSwap" class="btn btn-dark" type="button" data-i18n="btnSwap">YER DEĞİŞ</button>
+          <button id="btnReset" class="btn btn-dark" type="button" data-i18n="btnReset">SIFIRLA</button>
+          <button id="btnShorts" class="btn btn-purple" type="button" data-i18n="btnShorts">9:16 SHORTS</button>
+          <button id="btnRecord" class="btn btn-red" type="button" data-i18n="btnRecord">SHORTS KAYDET</button>
+          <button id="btnKoCard" class="btn btn-green" type="button" disabled data-i18n="btnKoCard">PNG KO KARTI</button>
+        </div>
+
+        <div class="arena-inline">
+          <div class="arena-pick">
+            <strong data-i18n="arenaLabel">Arena Seçimi</strong>
+            <select id="arenaSelect" style="width:auto;min-width:230px;"></select>
+            <strong data-i18n="speedLabel" style="margin-left:8px;">Hız</strong>
+            <select id="speedSelect" style="width:auto;">
+              <option value="0.7">0.7x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.8">1.8x</option>
+              <option value="3">3x</option>
+            </select>
+          </div>
+          <div id="arenaDesc" class="arena-desc"></div>
+        </div>
+
+        <div id="winProbBar" class="wp-wrap"></div>
+      </div>
+
+      <div class="fighters-grid">
+        <div class="fighter-card p1-card">
+          <h3 class="comic-outline-sm" data-i18n="p1Label">1. SAVAŞÇI</h3>
+          <div class="filter-row">
+            <label class="fld"><span data-i18n="filterTier">Güç Seviyesi</span><select id="p1Tier"></select></label>
+            <label class="fld"><span data-i18n="filterStyle">Dövüş Tarzı</span><select id="p1Style"></select></label>
+            <label class="fld fld-search"><span>&nbsp;</span><input id="p1Search" type="text" data-i18n-ph="searchPh" placeholder="Karakter ara..." /></label>
+          </div>
+          <div class="select-row">
+            <label class="fld"><span>Karakter</span><select id="p1Char"></select></label>
+            <label class="fld"><span data-i18n="formLabel">Form / Evrim</span><select id="p1Form"></select></label>
+          </div>
+          <div class="mult-row">
+            <span data-i18n="multLabel">Güç Çarpanı</span>
+            <input id="p1Mult" type="range" min="0.5" max="2.5" step="0.1" value="1" />
+            <span id="p1MultVal" class="mult-val">1.0x</span>
+          </div>
+          <div id="p1Meta"></div>
+        </div>
+
+        <div class="fighter-card p2-card">
+          <h3 class="comic-outline-sm" data-i18n="p2Label">2. SAVAŞÇI</h3>
+          <div class="filter-row">
+            <label class="fld"><span data-i18n="filterTier">Güç Seviyesi</span><select id="p2Tier"></select></label>
+            <label class="fld"><span data-i18n="filterStyle">Dövüş Tarzı</span><select id="p2Style"></select></label>
+            <label class="fld fld-search"><span>&nbsp;</span><input id="p2Search" type="text" data-i18n-ph="searchPh" placeholder="Karakter ara..." /></label>
+          </div>
+          <div class="select-row">
+            <label class="fld"><span>Karakter</span><select id="p2Char"></select></label>
+            <label class="fld"><span data-i18n="formLabel">Form / Evrim</span><select id="p2Form"></select></label>
+          </div>
+          <div class="mult-row">
+            <span data-i18n="multLabel">Güç Çarpanı</span>
+            <input id="p2Mult" type="range" min="0.5" max="2.5" step="0.1" value="1" />
+            <span id="p2MultVal" class="mult-val">1.0x</span>
+          </div>
+          <div id="p2Meta"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 12 DERBIES -->
+    <section id="tab-derbies" class="tab-panel">
+      <div class="sec-head">
+        <h2 class="comic-outline" data-i18n="derbyHeader">12 İKONİK MARVEL DERBİSİ</h2>
+        <p data-i18n="derbySub">Tıkla, karakterleri, zirve formları ve ikonik arenayı anında sahneye yükle.</p>
+      </div>
+      <div id="derbyGrid" class="derby-grid"></div>
+    </section>
+
+    <!-- TAB 3: 8-FIGHTER TOURNAMENT -->
+    <section id="tab-tournament" class="tab-panel">
+      <div class="sec-head">
+        <h2 class="comic-outline" data-i18n="tournHeader">8'Lİ TURNUVA AĞACI</h2>
+        <p data-i18n="tournSub">8 rastgele veya seçili karakterle eleme turnuvası kur.</p>
+      </div>
+      <div class="tourn-bar">
+        <button id="tournFill" class="btn btn-blue" type="button" data-i18n="tournFill">8 RASTGELE DOLDUR</button>
+        <button id="tournAddP1" class="btn btn-dark" type="button" data-i18n="tournAddP1">P1'İ EKLE</button>
+        <button id="tournSimRound" class="btn btn-gold" type="button" data-i18n="tournSimRound">TURU OYNAT</button>
+        <button id="tournSimAll" class="btn btn-red" type="button" data-i18n="tournSimAll">ŞAMPİYONU BELİRLE</button>
+      </div>
+      <div id="bracketContainer"></div>
+    </section>
+
+    <!-- TAB 4: CUSTOM CHARACTER CREATOR -->
+    <section id="tab-custom" class="tab-panel">
+      <div class="sec-head">
+        <h2 class="comic-outline" data-i18n="customHeader">ÖZEL KARAKTER OLUŞTURUCU</h2>
+        <p data-i18n="customSub">Oluşturduğun karakterler tarayıcı belleğinde (localStorage) saklanır.</p>
+      </div>
+      <div class="custom-layout">
+        <form id="customForm" class="card-box">
+          <div class="form-grid">
+            <label class="fld"><span data-i18n="cName">Karakter Adı</span><input id="cName" type="text" placeholder="Örn: Silver Doom" /></label>
+            <label class="fld"><span data-i18n="cAlias">Alt Başlık</span><input id="cAlias" type="text" placeholder="Örn: Kozmik Hükümdar" /></label>
+            <label class="fld"><span data-i18n="cForm">Form Adı</span><input id="cForm" type="text" placeholder="Örn: Zirve Form" /></label>
+            <label class="fld"><span data-i18n="cSig">İmza Saldırı</span><input id="cSig" type="text" placeholder="Örn: Yıldız Çöküşü" /></label>
+            <label class="fld"><span data-i18n="cTier">Güç Seviyesi</span><select id="cTier"></select></label>
+            <label class="fld"><span data-i18n="cStyle">Dövüş Tarzı</span><select id="cStyle"></select></label>
+            <label class="fld"><span data-i18n="cColor">Ana Renk</span><input id="cColor" type="color" value="#e5232b" /></label>
+            <label class="fld"><span data-i18n="cAccent">Vurgu Rengi</span><input id="cAccent" type="color" value="#ffda1a" /></label>
+            <label class="fld" style="grid-column:1/-1;">
+              <span data-i18n="cModel">Silhouette Modeli</span>
+              <select id="cModel">
+                <option value="doom">Doom / Kapüşonlu Zırh</option>
+                <option value="spider">Spider / Çevik Maske</option>
+                <option value="hulk">Hulk / Dev Kaslı</option>
+                <option value="knull">Knull / Simbiyot & Kılıç</option>
+                <option value="ironman">Iron Man / Teknoloji Zırhı</option>
+                <option value="thor">Thor / Pelerin & Çekiç</option>
+                <option value="phoenix">Phoenix / Alev Kanat</option>
+                <option value="psychic">Psychic / Zihin Halkası</option>
+                <option value="surfer">Surfer / Kozmik Tahta</option>
+              </select>
+            </label>
+          </div>
+          <div class="stat-sliders">
+            <label class="fld"><span>GÜÇ (STR)</span><input id="cStr" type="range" min="30" max="100" value="85" /></label>
+            <label class="fld"><span>HIZ (SPD)</span><input id="cSpd" type="range" min="30" max="100" value="82" /></label>
+            <label class="fld"><span>DAY (DUR)</span><input id="cDur" type="range" min="30" max="100" value="84" /></label>
+            <label class="fld"><span>ZEK (INT)</span><input id="cInt" type="range" min="30" max="100" value="86" /></label>
+            <label class="fld"><span>ENR (ENG)</span><input id="cEng" type="range" min="30" max="100" value="88" /></label>
+            <label class="fld"><span>DÖV (CMB)</span><input id="cCmb" type="range" min="30" max="100" value="84" /></label>
+          </div>
+          <div class="tags-box">
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="magic" /> Magic</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="tech" /> Tech</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="cosmic" /> Cosmic</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="symbiote" /> Symbiote</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="psychic" /> Psychic</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="lightning" /> Lightning</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="fire" /> Fire</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="blade" /> Blade</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="regen" /> Regen</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="reality" /> Reality</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="time" /> Time</label>
+            <label class="tag-chip"><input type="checkbox" name="cTags" value="light" /> Light</label>
+          </div>
+          <div style="margin-top:14px;">
+            <button class="btn btn-gold" type="submit" data-i18n="cSave">KARAKTERİ KAYDET</button>
+          </div>
+          <div id="cMsg" class="form-msg"></div>
+        </form>
+
+        <div class="card-box">
+          <h3 class="comic-outline-sm" style="margin-top:0;color:var(--gold);" data-i18n="cSavedList">KAYITLI ÖZEL KARAKTERLER</h3>
+          <div id="customList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 16 COUNTER RULES -->
+    <section id="tab-rules" class="tab-panel">
+      <div class="sec-head">
+        <h2 class="comic-outline" data-i18n="rulesHeader">16 STRATEJİK COUNTER KURALI</h2>
+        <p data-i18n="rulesSub">Etiket eşleşmeleri savaş sırasında otomatik hasar çarpanı ve pop-up efekt üretir.</p>
+      </div>
+      <div id="rulesGrid" class="rules-grid"></div>
+    </section>
+  </main>
+
+  <footer>Marvel Güç Simülatörü v2.1 • Modüler 12 Dosya • VS Code Live Server Uyumlu</footer>
+
+  <!-- Classic script load order: works via Live Server AND directly via file:// -->
+  <script src="data/i18n.js"></script>
+  <script src="data/characters.js"></script>
+  <script src="data/matchups.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/tournament.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
