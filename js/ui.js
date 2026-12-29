@@ -31,6 +31,7 @@ window.MGS.UI = (function () {
   let battleTimer = null;
   let recorder = null;
   let recordedChunks = [];
+  let isStartingRec = false;
 
   function esc(str) {
     return String(str ?? "")
@@ -804,36 +805,65 @@ window.MGS.UI = (function () {
     setActionBand(window.MGS.t("koCardDone"), [{ label: "PNG", cls: "pill-sig" }]);
   }
 
-  function startRecording() {
+  async function startRecording() {
+    if (isStartingRec || (recorder && recorder.state === "recording")) return;
     if (!canvas || !canvas.captureStream || typeof MediaRecorder === "undefined") {
       setActionBand(window.MGS.t("recUnsupported"), []);
       return;
     }
-    if (!state.shortsMode) {
-      state.shortsMode = true;
-      setCanvasSize();
-      document.getElementById("btnShorts")?.classList.add("active");
-    }
-    recordedChunks = [];
-    const stream = canvas.captureStream(30);
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
-    recorder = new MediaRecorder(stream, { mimeType: mime });
-    recorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
-    recorder.onstop = () => {
-      const blob = new Blob(recordedChunks, { type: "video/webm" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `Marvel-Shorts-${state.p1.charId}-vs-${state.p2.charId}.webm`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    isStartingRec = true;
+    try {
+      const audioPromise = (window.MGS.Audio && typeof window.MGS.Audio.prepareRecording === "function")
+        ? window.MGS.Audio.prepareRecording()
+        : Promise.resolve(null);
+
+      if (!state.shortsMode) {
+        state.shortsMode = true;
+        setCanvasSize();
+        document.getElementById("btnShorts")?.classList.add("active");
+      }
+
+      const audioStream = await audioPromise;
+      const videoStream = canvas.captureStream(30);
+      const audioTracks = audioStream ? audioStream.getAudioTracks().filter(t => t.readyState === "live") : [];
+      const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioTracks]);
+
+      const hasAudio = audioTracks.length > 0;
+      const mimeCandidates = hasAudio
+        ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+        : ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+      const mime = mimeCandidates.find(m => {
+        try { return MediaRecorder.isTypeSupported(m); } catch { return false; }
+      }) || "";
+
+      recordedChunks = [];
+      recorder = mime ? new MediaRecorder(combinedStream, { mimeType: mime }) : new MediaRecorder(combinedStream);
+      const activeMime = recorder.mimeType || mime || "video/webm";
+      const isMp4 = activeMime.includes("mp4");
+
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+      recorder.onstop = () => {
+        videoStream.getVideoTracks().forEach(t => t.stop());
+        const blob = new Blob(recordedChunks, { type: isMp4 ? "video/mp4" : "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Marvel-Shorts-${state.p1.charId}-vs-${state.p2.charId}.${isMp4 ? "mp4" : "webm"}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        const btn = document.getElementById("btnRecord");
+        if (btn) { btn.textContent = window.MGS.t("btnRecord"); btn.classList.remove("rec-on"); }
+      };
+      recorder.start(250);
       const btn = document.getElementById("btnRecord");
-      if (btn) { btn.textContent = window.MGS.t("btnRecord"); btn.classList.remove("rec-on"); }
-    };
-    recorder.start();
-    const btn = document.getElementById("btnRecord");
-    if (btn) { btn.textContent = window.MGS.t("btnStopRec"); btn.classList.add("rec-on"); }
-    setActionBand(window.MGS.t("recHint"), [{ label: "REC 9:16", cls: "pill-ko" }]);
+      if (btn) { btn.textContent = window.MGS.t("btnStopRec"); btn.classList.add("rec-on"); }
+      setActionBand(window.MGS.t("recHint"), [{ label: hasAudio ? "REC 9:16 + SFX" : "REC 9:16", cls: "pill-ko" }]);
+    } catch (err) {
+      console.error("Kayıt başlatılamadı:", err);
+      setActionBand(window.MGS.t("recUnsupported"), []);
+    } finally {
+      isStartingRec = false;
+    }
   }
 
   function stopRecording() {

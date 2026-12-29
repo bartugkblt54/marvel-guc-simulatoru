@@ -3,19 +3,42 @@ window.MGS = window.MGS || {};
 
 window.MGS.Audio = (function () {
   let ctx = null;
+  let masterGain = null;
+  let recordDest = null;
+  let keepAliveSrc = null;
   let enabled = true;
 
-  function ensureCtx() {
-    if (!enabled) return null;
+  function initCtx() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = 1;
+      masterGain.connect(ctx.destination);
+      if (typeof ctx.createMediaStreamDestination === "function") {
+        recordDest = ctx.createMediaStreamDestination();
+        masterGain.connect(recordDest);
+        /* Sessiz anlarda kayıtta ses izinin kesilmemesi için sessiz akış */
+        if (typeof ctx.createConstantSource === "function") {
+          try {
+            keepAliveSrc = ctx.createConstantSource();
+            keepAliveSrc.offset.value = 0;
+            keepAliveSrc.connect(recordDest);
+            keepAliveSrc.start();
+          } catch {}
+        }
+      }
     }
     if (ctx.state === "suspended") {
       ctx.resume().catch(() => {});
     }
     return ctx;
+  }
+
+  function ensureCtx() {
+    if (!enabled) return null;
+    return initCtx();
   }
 
   function tone(freq, dur, type, vol, slideTo) {
@@ -30,7 +53,7 @@ window.MGS.Audio = (function () {
     gain.gain.setValueAtTime(vol || 0.12, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(masterGain || c.destination);
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
@@ -54,7 +77,7 @@ window.MGS.Audio = (function () {
     gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(c.destination);
+    gain.connect(masterGain || c.destination);
     src.start();
   }
 
@@ -62,6 +85,17 @@ window.MGS.Audio = (function () {
     isEnabled: () => enabled,
     toggle: () => { enabled = !enabled; return enabled; },
     unlock: () => { ensureCtx(); },
+    prepareRecording: () => {
+      const c = initCtx();
+      if (!c) return Promise.resolve(null);
+      const ready = c.state === "suspended"
+        ? Promise.race([
+            c.resume().catch(() => {}),
+            new Promise(resolve => setTimeout(resolve, 400))
+          ])
+        : Promise.resolve();
+      return ready.then(() => (recordDest ? recordDest.stream : null));
+    },
     click: () => tone(520, 0.05, "square", 0.04, 340),
     punch: () => {
       noise(0.11, 0.20, 900);
